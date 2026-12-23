@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoSup — Suivi des heures supplémentaires</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --success: #059669;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; line-height: 1.5; }
+    .container { max-width: 900px; margin: 0 auto; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 20px 24px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+    }
+    header h1 { font-size: 1.6rem; margin-bottom: 4px; }
+    header p { opacity: 0.9; font-size: 0.95rem; }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .card h2 { font-size: 1.15rem; margin-bottom: 16px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+    }
+    label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e5e7eb; color: var(--text); }
+    .btn-secondary:hover { background: #d1d5db; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat .label { font-size: 0.85rem; color: var(--muted); }
+    .stat .value { font-size: 1.4rem; font-weight: 700; margin-top: 4px; color: var(--primary); }
+    .stat .value.sup { color: var(--success); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #f9fafb; font-weight: 600; color: var(--muted); }
+    .badge-sup { background: #d1fae5; color: var(--success); padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      header { color: #000; background: none; border-bottom: 2px solid #000; border-radius: 0; box-shadow: none; padding: 10px 0; }
+      .no-print { display: none !important; }
+      .card { border: none; box-shadow: none; padding: 10px 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ChronoSup</h1>
+      <p>Pointage journalier et calcul automatique des heures supplémentaires</p>
+    </header>
+
+    <section class="card no-print">
+      <h2>Nouvelle saisie</h2>
+      <form id="entryForm">
+        <div class="grid">
+          <div>
+            <label for="employee">Employé</label>
+            <input type="text" id="employee" placeholder="Ex: Jean Dupont" required />
+          </div>
+          <div>
+            <label for="date">Date</label>
+            <input type="date" id="date" required />
+          </div>
+          <div>
+            <label for="start">Début</label>
+            <input type="time" id="start" value="08:00" required />
+          </div>
+          <div>
+            <label for="end">Fin</label>
+            <input type="time" id="end" value="17:00" required />
+          </div>
+          <div>
+            <label for="breakMin">Pause (minutes)</label>
+            <input type="number" id="breakMin" value="30" min="0" step="5" required />
+          </div>
+          <div>
+            <label for="threshold">Journée normale (h)</label>
+            <input type="number" id="threshold" value="8" min="0" step="0.25" required />
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn-primary">Enregistrer la journée</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="summary">
+        <div class="stat">
+          <div class="label">Journées enregistrées</div>
+          <div class="value" id="totalDays">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Total heures travaillées</div>
+          <div class="value" id="totalWorked">0h00</div>
+        </div>
+        <div class="stat">
+          <div class="label">Total heures sup.</div>
+          <div class="value sup" id="totalSup">0h00</div>
+        </div>
+      </div>
+
+      <div class="actions no-print" style="margin-top: 0; margin-bottom: 16px;">
+        <button type="button" class="btn-secondary" id="exportCsv">Exporter en CSV</button>
+        <button type="button" class="btn-secondary" onclick="window.print()">Imprimer</button>
+        <button type="button" class="btn-danger" id="clearAll">Tout effacer</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Employé</th>
+              <th>Horaire</th>
+              <th>Pause</th>
+              <th>Travaillé</th>
+              <th>Heures sup.</th>
+              <th class="no-print">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="7" class="empty">Aucune saisie enregistrée pour le moment.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'chronosup_entries_v1';
+    const form = document.getElementById('entryForm');
+    const dateInput = document.getElementById('date');
+    const tableBody = document.getElementById('tableBody');
+
+    dateInput.valueAsDate = new Date();
+
+    function loadEntries() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function formatMinutes(totalMin) {
+      const sign = totalMin < 0 ? '-' : '';
+      const abs = Math.abs(Math.round(totalMin));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return `${sign}${h}h${String(m).padStart(2, '0')}`;
+    }
+
+    function toMinutes(timeStr) {
+      const [h, m] = timeStr.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function render() {
+      const entries = loadEntries();
+      tableBody.innerHTML = '';
+
+      if (entries.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="7" class="empty">Aucune saisie enregistrée pour le moment.</td></tr>';
+      }
+
+      let sumWorked = 0;
+      let sumSup = 0;
+
+      entries.forEach((item, index) => {
+        sumWorked += item.workedMin;
+        sumSup += item.supMin;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${item.date}</td>
+          <td>${item.employee}</td>
+          <td>${item.start} - ${item.end}</td>
+          <td>${item.breakMin} min</td>
+          <td>${formatMinutes(item.workedMin)}</td>
+          <td>${item.supMin > 0 ? `<span class="badge-sup">+${formatMinutes(item.supMin)}</span>` : '0h00'}</td>
+          <td class="no-print"><button class="btn-danger btn-sm" data-index="${index}">Supprimer</button></td>
+        `;
+        tableBody.appendChild(tr);
+      });
+
+      document.getElementById('totalDays').textContent = entries.length;
+      document.getElementById('totalWorked').textContent = formatMinutes(sumWorked);
+      document.getElementById('totalSup').textContent = formatMinutes(sumSup);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const employee = document.getElementById('employee').value.trim();
+      const date = document.getElementById('date').value;
+      const start = document.getElementById('start').value;
+      const end = document.getElementById('end').value;
+      const breakMin = Number(document.getElementById('breakMin').value) || 0;
+      const thresholdMin = (Number(document.getElementById('threshold').value) || 0) * 60;
+
+      let diff = toMinutes(end) - toMinutes(start);
+      if (diff < 0) diff += 24 * 60;
+
+      const workedMin = Math.max(0, diff - breakMin);
+      const supMin = Math.max(0, workedMin - thresholdMin);
+
+      const entries = loadEntries();
+      entries.unshift({ employee, date, start, end, breakMin, workedMin, supMin });
+      saveEntries(entries);
+      render();
+    });
+
+    tableBody.addEventListener('click', (e) => {
+      if (e.target.matches('button[data-index]')) {
+        const idx = Number(e.target.dataset.index);
+        const entries = loadEntries();
+        entries.splice(idx, 1);
+        saveEntries(entries);
+        render();
+      }
+    });
+
+    document.getElementById('clearAll').addEventListener('click', () => {
+      if (confirm('Voulez-vous vraiment effacer toutes les saisies ?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        render();
+      }
+    });
+
+    document.getElementById('exportCsv').addEventListener('click', () => {
+      const entries = loadEntries();
+      if (entries.length === 0) return alert('Aucune donnée à exporter.');
+      const header = ['Date', 'Employé', 'Début', 'Fin', 'Pause (min)', 'Travaillé', 'Heures sup'];
+      const rows = entries.map(e => [
+        e.date,
+        `"${e.employee.replace(/"/g, '""')}"`,
+        e.start,
+        e.end,
+        e.breakMin,
+        formatMinutes(e.workedMin),
+        formatMinutes(e.supMin)
+      ]);
+      const csv = [header.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chronosup_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    render();
+  </script>
+</body>
+</html>
