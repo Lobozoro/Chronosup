@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChronoSup — Suivi d'heures</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1e40af;
+      --primary-hover: #1e3a8a;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --success: #15803d;
+      --warning: #b45309;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    header h1 { margin: 0; font-size: 1.6rem; color: var(--primary); }
+    header p { margin: 2px 0 0; font-size: 0.9rem; color: var(--muted); }
+
+    #statusBox {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    #statusBox.err {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; flex: 1 1 110px; }
+    .field label { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    button {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e5e7eb; color: var(--text); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); padding: 5px 10px; font-size: 0.8rem; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      text-align: center;
+    }
+
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+    .kpi .value { font-size: 1.35rem; font-weight: 700; margin-top: 4px; color: var(--primary); }
+    .kpi .value.pos { color: var(--success); }
+    .kpi .value.neg { color: var(--danger); }
+
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: #f9fafb; color: var(--muted); font-weight: 600; }
+    tfoot td { font-weight: 700; background: #eff6ff; color: var(--primary); border-top: 2px solid var(--primary); }
+
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: #fef3c7; color: var(--warning); margin-left: 4px; }
+    .badge-holiday { background: #fee2e2; color: var(--danger); }
+    .text-pos { color: var(--success); font-weight: 600; }
+    .text-neg { color: var(--danger); font-weight: 600; }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      header .form-row, #statusBox, .grid-2, #entryForm, .toolbar, th:last-child, td:last-child, .btn-danger { display: none !important; }
+      .card, .kpi { box-shadow: none; border: 1px solid #d1d5db; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ChronoSup</h1>
+        <p>Suivi des prestations et heures supplémentaires (Belgique)</p>
+      </div>
+      <div class="form-row">
+        <button type="button" class="btn-secondary" onclick="exportCSV()">Exporter CSV</button>
+        <button type="button" class="btn-primary" onclick="exportPDF()">Exporter PDF</button>
+      </div>
+    </header>
+
+    <div id="statusBox"></div>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Profil individuel</h2>
+        <div class="form-row">
+          <div class="field">
+            <label for="profileName">Nom / Prénom</label>
+            <input type="text" id="profileName" oninput="saveProfile()">
+          </div>
+          <div class="field">
+            <label for="profileRole">Fonction / Équipe</label>
+            <input type="text" id="profileRole" oninput="saveProfile()">
+          </div>
+
+        
