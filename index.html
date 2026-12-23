@@ -1,0 +1,89 @@
+  <script>
+    (function init() {
+      const now = new Date();
+      const isoToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+      const dateInput = document.getElementById('entryDate');
+      const monthInput = document.getElementById('filterMonth');
+      if (dateInput && !dateInput.value) dateInput.value = isoToday;
+      if (monthInput && !monthInput.value) monthInput.value = isoToday.slice(0, 7);
+
+      try {
+        const profile = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || '{}');
+        if (profile.name) document.getElementById('profileName').value = profile.name;
+        if (profile.role) document.getElementById('profileRole').value = profile.role;
+
+        const normal = JSON.parse(localStorage.getItem(STORAGE_KEYS.normal) || 'null');
+        if (normal) {
+          document.getElementById('normalHours').value = normal.hours ?? 7;
+          document.getElementById('normalMinutes').value = normal.minutes ?? 0;
+        }
+      } catch (_) {}
+
+      if (typeof render === 'function') render();
+    })();
+
+    async function exportPDF() {
+      const month = document.getElementById('filterMonth')?.value || 'export';
+      const entries = typeof getEntries === 'function'
+        ? getEntries().filter(e => !month || month === 'export' || e.date.startsWith(month))
+        : [];
+
+      if (entries.length === 0) {
+        alert('Aucune donnée à exporter en PDF pour ce mois.');
+        return;
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        window.print();
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const normalMin = typeof getNormalMinutes === 'function' ? getNormalMinutes() : 0;
+      const profile = JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) || '{}');
+
+      doc.setFontSize(16);
+      doc.text('ChronoSup', 14, 16);
+      doc.setFontSize(10);
+      doc.text(`Mois : ${month} | Profil : ${profile.name || 'Non renseigné'}`, 14, 23);
+
+      const rows = entries.map(entry => {
+        const info = typeof getDayInfo === 'function' ? getDayInfo(entry.date) : { isSpecial: false };
+        const expected = info.isSpecial ? 0 : normalMin;
+        const overtime = entry.worked - expected;
+        return [
+          entry.date,
+          `${entry.start} - ${entry.end}`,
+          `${entry.pause} min`,
+          formatMinutes(entry.worked),
+          formatMinutes(overtime, true),
+          entry.note || ''
+        ];
+      });
+
+      if (typeof doc.autoTable === 'function') {
+        doc.autoTable({
+          startY: 29,
+          head: [['Date', 'Horaire', 'Pause', 'Presté', 'Heures sup.', 'Note']],
+          body: rows
+        });
+      }
+
+      const filename = `chronosup-${month}.pdf`;
+      const blob = doc.output('blob');
+      const file = new File([blob], filename, { type: 'application/pdf' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: 'Relevé ChronoSup PDF', files: [file] });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      doc.save(filename);
+    }
+  </script>
+  
